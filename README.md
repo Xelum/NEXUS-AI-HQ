@@ -1,9 +1,9 @@
-# NEXUS AI HQ — v0.1 Free Edition
+# NEXUS AI HQ — v0.2 Workspace
 
-Prototipo single-owner: ufficio 3D con renderer Canvas, visuale ortografica 2D, CEO ATLAS e analista NOVA. Nessuna libreria esterna necessaria. Non contiene credenziali.
+Prototipo single-owner: ufficio 3D WebGL in prima persona con Three.js 0.160.1 via CDN, planimetria SVG interattiva, CEO ATLAS e analista NOVA. Non contiene credenziali. La planimetria resta utilizzabile anche in caso di errore WebGL o CDN.
 
 ## Avvio demo
-Apri index.html con app.js nella stessa directory. La demo usa risposte esplicitamente predefinite, non intelligenza artificiale. Prova il comando di esempio. La vista 3D è geometrica, con rotazione e zoom; il movimento è interpolato, non ancora pathfinding completo.
+Apri il sito da GitHub Pages o da un server statico locale (es. python -m http.server 8000). La demo usa risposte esplicitamente predefinite, non intelligenza artificiale. Premi Entra nell'ufficio: WASD/frecce per muoverti, mouse per guardarti intorno, E vicino a un agente, ESC per liberare il mouse. È disponibile anche trascinamento e controlli touch. La planimetria mostra gli stessi agenti e stati.
 
 ## GitHub Pages
 1. Settings → Pages → Deploy from a branch → main / (root) → Save.
@@ -22,5 +22,5 @@ Apri index.html con app.js nella stessa directory. La demo usa risposte esplicit
 - Il browser orchestra le tre chiamate: chiudendo la pagina la missione non è garantita. Stop interrompe il flusso client ma non può garantire annullamento della richiesta già inviata al provider.
 - Solo l'ultimo report e il contatore sono conservati nel localStorage del browser; non inserire dati riservati. Il provider AI riceve l'obiettivo e gli output intermedi. Il token non viene salvato.
 - Gateway per singolo proprietario: prima di un rilascio multiutente implementare autenticazione, rate limiting persistente, quote applicative, log e database. Il limite gratuito del provider non è un budget applicativo garantito.
-- Renderer Canvas 3D originale: modello low-poly, ordinamento delle facce approssimato; non ancora un motore fisico. La vista 2D usa la stessa geometria.
+- Renderer WebGL: geometrie, texture procedurali, luci e ombre; avatar procedurali, non fotorealistici. Collisioni semplificate con pareti e arredi principali; navigazione agenti a griglia. La vista 2D condivide coordinate, layout e stato. Nessun costo per asset o libreria; Three.js viene caricato da jsDelivr.
 - Roadmap: coda server-side, persistenza D1, strumenti di ricerca con fonti, autorizzazioni e aggiunta dinamica di agenti.
