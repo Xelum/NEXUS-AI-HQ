@@ -1,0 +1,12 @@
+name = "nexus-auren-lab"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[vars]
+APP_ORIGIN = "https://xelum.github.io"
+MONITOR_ENABLED = "false"
+[triggers]
+crons = ["3,33 * * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "nexus-auren-lab"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
