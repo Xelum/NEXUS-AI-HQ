@@ -14,10 +14,10 @@ function normalize(d,t){
   return {at,action,price:d.price,verified:verified?1:0,sourceTime:verified?iso(sourceTime):null,quality:Number.isFinite(d.reliability)?d.reliability:null,regime:String(d.marketRegime||'unknown').slice(0,100),score:Number.isFinite(d.score)?d.score:null,threshold:Number.isFinite(d.threshold)?d.threshold:null,features:JSON.stringify({support:d.support,resistance:d.resistance,confidence:d.confidence,rsi30m:d.rsi30m,atr30m:d.atr30m,structure15m:d.structure15m,structure30m:d.structure30m,structure1h:d.structure1h,expectedMove:d.expectedMove,riskWarnings:d.riskWarnings,probability:d.scenario?.main?.probability}).slice(0,9000)};
 }
 function closeTrade(previous,current,t){
-  if(!previous||previous.status!=='ok'||!['buy','sell'].includes(previous.action)||!validPrice(previous.price)||!previous.open_notional)return null;
+  if(!previous||previous.status!=='ok'||previous.trade_state!=='open'||!['buy','sell'].includes(previous.action)||!validPrice(previous.price)||!previous.open_notional)return null;
   if(current.at-previous.slot!==STEP||Math.abs(t-previous.captured_at-STEP)>5*60000)return {state:'unresolved',pnl:null,verified:0};
   const move=(current.price-previous.price)*(previous.action==='buy'?1:-1);
-  return {state:'closed',pnl:rounded(previous.open_notional*(move/previous.price-COST)),verified:previous.verified&&current.verified?1:0,move:rounded(move)};
+  return {state:'closed',pnl:rounded(previous.open_notional*(move/previous.price-COST)),verified:previous.verified&&current.verified&&Date.parse(current.sourceTime)>Date.parse(previous.quote_time)?1:0,move:rounded(move)};
 }
 async function cycle(env,scheduledTime){
   if(env.MONITOR_ENABLED!=='true')return;
