@@ -2,9 +2,9 @@
 const $=id=>document.getElementById(id);
 let selected=0,running=false,controller=null,connection=null,completed=0,lastReport='';
 try{completed=Number(localStorage.getItem('nexus-count'))||0;lastReport=localStorage.getItem('nexus-report')||'';}catch{}
-const agents=[{name:'ATLAS',x:-4.8,z:-3.14,tx:-4.8,tz:-3.14,color:'#263d58',skin:'#e3ae83',state:'In attesa'},{name:'NOVA',x:2.6,z:-2.14,tx:2.6,tz:-2.14,color:'#3a8299',skin:'#d7a47e',state:'In attesa'},{name:'EVA',x:2.4,z:6.37,tx:2.4,tz:6.37,color:'#566c59',skin:'#e3b496',state:'Receptionist'}];
-function select(i){selected=i;document.querySelectorAll('.agent').forEach((el,j)=>el.classList.toggle('selected',j===i));$('agentInfo').textContent=i===0?'ATLAS pianifica, assegna e revisiona le missioni.':i===1?'NOVA monitora AurenXAU tramite il laboratorio Cloudflare.':'EVA, receptionist, ti orienta tra sale, dipendenti e funzioni dell’ufficio.';}
-document.querySelectorAll('.agent').forEach((el,i)=>el.onclick=()=>{select(i);if(i===2)window.nexus.openReception?.();if(i===1)window.nexus.openNova?.()});
+const agents=[{name:'ATLAS',x:-4.8,z:-3.14,tx:-4.8,tz:-3.14,color:'#263d58',skin:'#e3ae83',state:'In attesa'},{name:'NOVA',x:2.6,z:-2.14,tx:2.6,tz:-2.14,color:'#3a8299',skin:'#d7a47e',state:'In attesa'},{name:'EVA',x:2.4,z:6.37,tx:2.4,tz:6.37,color:'#566c59',skin:'#e3b496',state:'Receptionist'},{name:'MUSE',x:6.1,z:-2.14,tx:6.1,tz:-2.14,color:'#796286',skin:'#e3ae92',state:'Pronta'}];
+function select(i){selected=i;document.querySelectorAll('.agent').forEach((el,j)=>el.classList.toggle('selected',j===i));$('agentInfo').textContent=i===0?'ATLAS pianifica, assegna e revisiona le missioni.':i===1?'NOVA monitora AurenXAU tramite il laboratorio Cloudflare.':i===2?'EVA, receptionist, ti orienta tra sale, dipendenti e funzioni dell’ufficio.':'MUSE crea libri di attività originali nel reparto NEXUS Publishing.';}
+document.querySelectorAll('.agent').forEach((el,i)=>el.onclick=()=>{select(i);if(i===2)window.nexus.openReception?.();if(i===1)window.nexus.openNova?.();if(i===3)window.nexus.openMuse?.()});
 window.nexus={agents,select,openCEO(){document.exitPointerLock?.();document.querySelector('[data-tab="command"]').click();$('objective').focus()},get selected(){return selected}};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab)});
 $('example').addEventListener('click',()=>{$('objective').focus()});
