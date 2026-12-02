@@ -24,3 +24,6 @@ Apri il sito da GitHub Pages o da un server statico locale (es. python -m http.s
 - Gateway per singolo proprietario: prima di un rilascio multiutente implementare autenticazione, rate limiting persistente, quote applicative, log e database. Il limite gratuito del provider non è un budget applicativo garantito.
 - Renderer WebGL: geometrie, texture procedurali, luci e ombre; avatar procedurali, non fotorealistici. Collisioni semplificate con pareti e arredi principali; navigazione agenti a griglia. La vista 2D condivide coordinate, layout e stato. Nessun costo per asset o libreria; Three.js viene caricato da jsDelivr.
 - Roadmap: coda server-side, persistenza D1, strumenti di ricerca con fonti, autorizzazioni e aggiunta dinamica di agenti.
+
+## V0.3 — AurenXAU Lab
+La divisione NOVA include un monitor M30 e portafoglio virtuale indicativo, separato dal motore conversazionale. Vedi [configurazione e metodologia](auren-lab/README.md). Il monitor cloud non è ancora attivo.
