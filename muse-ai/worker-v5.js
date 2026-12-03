@@ -260,6 +260,7 @@ async function addPrintTasks(env){
  for(let i=0;i<printTypes.length;i++)steps.push(db(env,"INSERT OR IGNORE INTO production_tasks(id,project_id,task_type,created_at,updated_at) SELECT ?,id,?,?,? FROM projects WHERE id=? AND status='queued' AND updated_at=?",p.id+'-'+printTypes[i],printTypes[i],t+i,t,p.id,t));
  await env.DB.batch(steps);
 }
+async function reservePrint(env){const key='pdf_usage:'+day(),r=await env.DB.batch([db(env,'INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)',key,'0'),db(env,'UPDATE settings SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE key=? AND CAST(value AS INTEGER)<4',key)]);return r[1].meta.changes===1}
 async function runPrint(env,task,c){
  if(!await printSchemaReady(env)){await settle(env,task,'failed',null,'Collega BROWSER e inizializza archivio PDF.');return}
  const spec=printSpec(c),mode=task.task_type==='pdf:interior'?'interior':'cover';let html;
@@ -268,6 +269,7 @@ async function runPrint(env,task,c){
  }else{
   const a=await db(env,"SELECT result_json FROM production_tasks WHERE project_id=? AND task_type='cover' AND status='done'",task.project_id).first();if(!a)throw Error('Copertina mancante');html=printCover(c,JSON.parse(a.result_json));
  }
+ if(!await reservePrint(env)){await settle(env,task,'pending',null,'Limite giornaliero PDF raggiunto',true);return}
  const result=await env.BROWSER.quickAction('pdf',{html,viewport:{width:1800,height:1200},waitForSelector:{selector:'body[data-print-ready="yes"]',timeout:12000},actionTimeout:45000,pdfOptions:{preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,margin:{top:0,bottom:0,left:0,right:0},timeout:35000}});
  if(result.status===429){await settle(env,task,'pending',null,'Quota Browser Run temporaneamente esaurita',true);return}
  if(!result.ok)throw Error('Browser Run: HTTP '+result.status+' (verificare quota e impaginazione)');
