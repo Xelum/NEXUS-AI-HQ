@@ -133,7 +133,7 @@ function bookPieces(c,parts,mode,image){
  if(mode!=='interior'&&(typeof image!=='string'||image.length>1500000||!/^\/9j\/[A-Za-z0-9+/=]+$/.test(image)))throw Error('Copertina non valida');
  const cover=mode==='interior'?'':front[0].replace(COVER_MARK,()=> 'data:image/jpeg;base64,'+image);
  const pages=mode==='cover'?1:mode==='interior'?v.interior:v.interior+1;
- const head='<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+globalThis.MuseEngine.esc(c.title)+' · MUSE</title><style>'+globalThis.MuseEditorial.css+'</style></head><body><div class="toolbar">Bozza cloud · '+pages+' pagine · '+v.checked+' giochi verificati <button id="print-book">Stampa / Salva PDF</button><span id="layout-check" style="display:block;font-size:12px"></span></div>';
+ const head='<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; script-src &apos;unsafe-inline&apos;; img-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;"><title>'+globalThis.MuseEngine.esc(c.title)+' · MUSE</title><style>'+globalThis.MuseEditorial.css+'</style></head><body><div class="toolbar">Bozza cloud · '+pages+' pagine · '+v.checked+' giochi verificati <button id="print-book">Stampa / Salva PDF</button><span id="layout-check" style="display:block;font-size:12px"></span></div>';
  const tail='<script>function check(){const a=[...document.querySelectorAll(".ed-sheet")].map((p,i)=>p.scrollHeight>p.clientHeight+3||p.scrollWidth>p.clientWidth+3?i+1:0).filter(Boolean);document.getElementById("layout-check").textContent=a.length?"Controlla pagine "+a.join(", ")+" prima di stampare":"Anteprima senza sconfinamenti rilevati. Verifica anche la stampa.";return a}window.addEventListener("load",check);window.addEventListener("resize",check);document.getElementById("print-book").onclick=()=>{if(!check().length||confirm("Alcune pagine richiedono revisione. Continuare con una prova di stampa?"))window.print()};</script></body></html>';
  return mode==='cover'?[head,cover,tail]:[head,...(cover?[cover]:[]),...front.slice(1),...parts.flatMap(p=>p.activities),...parts.map(p=>p.solutions),parts.at(-1).end,tail];
 }
@@ -179,7 +179,7 @@ const manual={
    const prompt='Original illustration for children aged 6 to 8. Theme: '+THEMES[input.theme]+'. '+style+'. Creative brief: '+brief+'. No letters, text, logos, watermarks or copyrighted characters. No violence or disturbing imagery.';
    const result=await env.AI.run(IMAGE,{prompt,steps:4});
    const image=result?.image;if(typeof image!=='string'||image.length>8000000||!/^\/9j\/[A-Za-z0-9+/=\r\n]+$/.test(image))throw Error('Invalid image');
-   return json({model:IMAGE,mime:'image/jpeg',image,reviewRequired:true});
+   return json({model:IMAGE,mime:'image/jpeg',image:image.replace(/\s/g,''),reviewRequired:true});
   }catch(e){const code=Number(e?.status??e?.statusCode);return json({error:code===429?'Quota o capacità AI temporaneamente esaurita.':'Generazione AI non riuscita. Controlla quota, disponibilità del modello e log Cloudflare. Nessun retry automatico.'},code===429?429:502)}
  }
 };
