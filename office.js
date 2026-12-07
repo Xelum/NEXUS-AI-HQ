@@ -1,5 +1,16 @@
 /* NEXUS HQ / spatial workspace. Three.js is pinned; the 2D plan does not require WebGL. */
 const $=id=>document.getElementById(id), agents=window.nexus.agents, world=$('world'), viewport=$('viewport'), map=$('map');
+
+/* HQ clock: real device time, explicitly displayed in the Europe/Rome time zone. */
+const hqTimeFormat=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const hqDateFormat=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+let hqClockSecond=-1,hqClockValue=null;
+function hqClock(nowMs=Date.now()){
+ const second=Math.floor(nowMs/1000);
+ if(second!==hqClockSecond||!hqClockValue){const date=new Date(nowMs);hqClockValue={time:hqTimeFormat.format(date),date:hqDateFormat.format(date),second};hqClockSecond=second}
+ return hqClockValue;
+}
+
 const W=18,D=14, PX=44, mx=x=>450+x*PX,mz=z=>350+z*PX;
 const furniture=[
  {type:'desk',x:-4.8,z:-4,w:2.7,d:1.05,ceo:true},{type:'desk',x:2.6,z:-3,w:2.4,d:1},{type:'desk',x:6.1,z:-3,w:2.4,d:1},
@@ -47,9 +58,9 @@ for(let [x,z,s] of [[-5,-5.75,'EXECUTIVE'],[2.2,-5.75,'OPERATIONS'],[6.15,-5.75,
 out+='<g id="playerMap"><circle r="8" fill="#f3f5ef" stroke="#264e42" stroke-width="2"/><path d="M0 -7L4 2L0 0L-4 2Z" fill="#264e42"/></g>';
 agents.forEach((a,i)=>{out+='<g class="map-agent" id="map-agent-'+i+'" role="button" tabindex="0" aria-label="'+a.name+'"><circle r="15" fill="'+(i===3?'#796286':i===2?'#9a7359':i?'#436b80':'#285c4d')+'" stroke="white" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="12" font-family="system-ui" font-weight="700" fill="white">'+a.name[0]+'</text><rect x="-53" y="21" width="106" height="34" rx="7" fill="#ffffffed" stroke="#b8c8bd"/><text y="34" text-anchor="middle" font-size="10" font-weight="700" font-family="system-ui" fill="#203f34">'+a.name+'</text><text class="mapstate" y="47" text-anchor="middle" font-size="9" font-family="system-ui" fill="#5b7066">In attesa</text></g>'});
 out+='<text x="54" y="675" font-family="system-ui" font-size="10" fill="#61776b" letter-spacing="1.5">NEXUS / HQ-01  ·  PLANIMETRIA OPERATIVA</text><path d="M830 663v-22l-5 7m5-7 5 7" fill="none" stroke="#496359" stroke-width="2"/><text x="830" y="635" text-anchor="middle" font-size="10" fill="#496359">N</text>';
-map.innerHTML=out;agents.forEach((a,i)=>{let g=$('map-agent-'+i);g.onclick=()=>interact(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();interact(i)}}})}
+out+='<text id="hq-map-clock" x="760" y="675" text-anchor="end" font-family="monospace" font-size="13" font-weight="700" fill="#294d42">ORA ITALIA</text>';map.innerHTML=out;agents.forEach((a,i)=>{let g=$('map-agent-'+i);g.onclick=()=>interact(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();interact(i)}}})}
 buildMap();
-function updateMap(){agents.forEach((a,i)=>{const g=$('map-agent-'+i);g.setAttribute('transform','translate('+mx(a.x)+' '+mz(a.z)+')');g.querySelector('.mapstate').textContent=i===1&&a.state==='In attesa'?(a.cloudState||'Non collegato').replace('Auren · ',''):a.state;g.querySelector('circle').setAttribute('stroke',window.nexus.selected===i?'#dca95e':'#ffffff')});$('playerMap').setAttribute('transform','translate('+mx(player.x)+' '+mz(player.z)+') rotate('+(-player.yaw*180/Math.PI)+')')}
+function updateMap(){const clock=$('hq-map-clock'),value='ROMA · '+hqClock().time;if(clock&&clock.textContent!==value)clock.textContent=value;agents.forEach((a,i)=>{const g=$('map-agent-'+i);g.setAttribute('transform','translate('+mx(a.x)+' '+mz(a.z)+')');g.querySelector('.mapstate').textContent=i===1&&a.state==='In attesa'?(a.cloudState||'Non collegato').replace('Auren · ',''):a.state;g.querySelector('circle').setAttribute('stroke',window.nexus.selected===i?'#dca95e':'#ffffff')});$('playerMap').setAttribute('transform','translate('+mx(player.x)+' '+mz(player.z)+') rotate('+(-player.yaw*180/Math.PI)+')')}
 // Grid-based path planning for agents, shared by both views.
 const step=.35,nx=51,nz=40,gx=i=>-8.75+i*step,gz=i=>-6.825+i*step,idx=(i,j)=>j*nx+i;
 function closest(x,z){let a=-1,b=1e9;for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){let px=gx(i),pz=gz(j);if(!free(px,pz,.22))continue;let d=(px-x)**2+(pz-z)**2;if(d<b){b=d;a=idx(i,j)}}return a}
@@ -88,6 +99,31 @@ for(let x of [-6,-2,2,6])for(let z of [-4,0,4]){box(x,3.02,z,1.8,.055,.34,lampma
 function sign(txt,sub,bg='#213d37',fg='#ffffff'){let c=document.createElement('canvas');c.width=768;c.height=192;let k=c.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,768,192);k.font='600 54px Arial';k.fillStyle=fg;k.fillText(txt,35,80);k.font='24px Arial';k.fillStyle='#c8ded4';k.fillText(sub,38,132);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return new T.MeshBasicMaterial({map:tex})}
 function plaque(txt,sub,x,y,z,rot=0,w=2){let o=new T.Mesh(new T.PlaneGeometry(w,w/4),sign(txt,sub));o.position.set(x,y,z);o.rotation.y=rot;scene.add(o)}
 plaque('NEXUS HQ','VIRTUAL WORKSPACE',.1,2.08,6.89,Math.PI,3.2);plaque('ATLAS','CHIEF EXECUTIVE OFFICER',-6.5,1.95,-6.86,0,2.5);plaque('OPERATIONS','RESEARCH & STRATEGY',2.3,1.95,-6.86,0,2.8);plaque('NEXUS PUBLISHING','CREATIVE PRODUCTION',6.25,1.95,-6.86,0,2.8);
+
+// Double-sided digital clock suspended above the central aisle, visible from reception.
+const clockCanvas=document.createElement('canvas');clockCanvas.width=1024;clockCanvas.height=320;
+const clockCtx=clockCanvas.getContext('2d'),clockTex=new T.CanvasTexture(clockCanvas);
+clockTex.colorSpace=T.SRGBColorSpace;
+const clockMaterial=new T.MeshBasicMaterial({map:clockTex,toneMapped:false});
+const clockFrame=mat('#202d31',.36,.25);
+box(0,2.64,-.16,1.92,.60,.13,clockFrame);
+for(const x of [-.67,.67])box(x,2.98,-.16,.045,.16,.045,steel);
+for(const side of [-1,1]){
+ const face=new T.Mesh(new T.PlaneGeometry(1.82,.50),clockMaterial);
+ face.position.set(0,2.64,-.16+side*.067);face.rotation.y=side===1?0:Math.PI;scene.add(face);
+}
+let clockPainted=-1;
+function paintHQClock(){
+ const value=hqClock();if(value.second===clockPainted)return;clockPainted=value.second;
+ const k=clockCtx;k.fillStyle='#0c191c';k.fillRect(0,0,1024,320);
+ k.fillStyle='#17322f';k.fillRect(0,0,1024,57);
+ k.textBaseline='middle';k.textAlign='center';k.font='600 25px Arial';k.fillStyle='#a5d6c6';k.fillText('NEXUS HQ   /   ORA ITALIANA',512,29);
+ k.font='bold 174px monospace';k.fillStyle='#82efc3';k.fillText(value.time,512,155,960);
+ k.font='600 32px Arial';k.fillStyle='#c9dcd5';k.fillText(value.date.toUpperCase(),512,272);
+ clockTex.needsUpdate=true;
+}
+paintHQClock();
+
 // Read-only CanvasTexture inspired by the real Auren interface; never fetch the market API here.
 function screenTexture(kind){let c=document.createElement('canvas');c.width=1024;c.height=576;let k=c.getContext('2d');let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let material=new T.MeshBasicMaterial({map:tex,toneMapped:false});let lastKey='';
 function paint(){let snap=window.nexus.lab?.snapshot,connection=window.nexus.lab?.status,rec=snap?.recent?.[0],tot=snap?.totals,ceo=agents[0],muse=window.nexus.muse?.summary,key=JSON.stringify([kind,kind==='muse'||kind==='musePreview'?muse:null,snap?.asOf,connection,ceo.state,agents[1].cloudState,document.getElementById('activeCount')?.textContent,document.getElementById('doneCount')?.textContent]);if(key===lastKey)return;lastKey=key;
@@ -132,6 +168,7 @@ models.forEach((m,i)=>{const a=agents[i],lerp=Math.min(1,dt*9);m.g.position.set(
 m.legs.forEach(({thigh,shin},j)=>{thigh.rotation.x+=(wave*(j?1:-1)*(1-sit)-Math.PI/2*sit-thigh.rotation.x)*lerp;shin.rotation.x+=(Math.PI/2*sit+Math.max(0,-wave*(j?1:-1))*.6*(1-sit)-shin.rotation.x)*lerp});
 m.arms.forEach(({upper,fore},j)=>{const sign=j?1:-1;let work=i===2?.18:0;upper.rotation.x+=(-wave*sign*(1-sit)-.84*sit-work-upper.rotation.x)*lerp;upper.rotation.z+=(sign*.06-upper.rotation.z)*lerp;fore.rotation.x+=(-.73*sit+Math.sin(m.phase*3+j)*.035*sit-.24*(1-sit)-fore.rotation.x)*lerp});
 const state=i===1&&a.state==='In attesa'?(a.cloudState||'Auren · non collegato'):a.state,tag=a.name+'|'+state;if(tag!==m.tag){m.tag=tag;const k=m.ct;k.clearRect(0,0,512,128);k.fillStyle='#16362dea';k.beginPath();k.roundRect(15,12,482,104,18);k.fill();k.fillStyle='#fff';k.textAlign='center';k.font='bold 34px Arial';k.fillText(a.name,256,54);k.fillStyle='#b8e3d3';k.font='23px Arial';k.fillText(state,256,90,454);m.tex.needsUpdate=true}});
+paintHQClock();
 for(const screen of Object.values(screens))screen.paint();
 renderer.render(scene,camera)};
 ready=true;$('start').disabled=false;if(mode===3)$('sceneStatus').textContent='Prima persona · workspace';renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;ready=false;renderScene=null;switchView(2);$('help').textContent='Contesto WebGL perso: continua in 2D o ricarica la pagina.'});
