@@ -223,12 +223,13 @@ function printSpec(c){
  return {pages,trimW:8.5,trimH:11,bleed:.125,spine,coverW:17.25+spine,coverH:11.25};
 }
 function printHead(title,css){return '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; script-src &apos;unsafe-inline&apos;; img-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;"><title>'+globalThis.MuseEngine.esc(title)+'</title><style>'+css+'</style></head><body>'}
+// V5.1: preserve generated content; compact overflowing pages and report failed checks.
 function printInterior(c,parts){
  const s=printSpec(c);verifyParts(parts,c);
  const sections=[...parts[0].front.slice(1),...parts.flatMap(p=>p.activities),...parts.map(p=>p.solutions),parts.at(-1).end].map(h=>h.replace('NEXUS Publishing · Bozza da revisionare','NEXUS Publishing · Little Explorers'));
  if(sections.length!==s.pages)throw Error('Numero pagine interno errato');
- const extra='@page{size:8.5in 11in;margin:0}html,body{margin:0!important;padding:0!important;background:white!important;width:8.5in}.ed-sheet{width:8.5in!important;height:11in!important;min-height:0!important;margin:0!important;padding:58px 54px 48px 66px!important;break-after:page;page-break-after:always;overflow:hidden}.ed-sheet:nth-child(even){padding-left:54px!important;padding-right:66px!important}.ed-sheet:last-child{break-after:auto;page-break-after:auto}.ed-sheet .ed-footer{flex-shrink:0}';
- const check='<script>window.addEventListener("load",async()=>{await document.fonts.ready;const pages=[...document.querySelectorAll(".ed-sheet")];const ok=pages.length==='+s.pages+'&&pages.every(p=>{const r=p.getBoundingClientRect();return p.scrollHeight<=p.clientHeight+2&&p.scrollWidth<=p.clientWidth+2&&[...p.children].every(e=>{const b=e.getBoundingClientRect();return b.bottom<=r.bottom-24&&b.right<=r.right-22&&b.left>=r.left+22})});document.body.dataset.printReady=ok?"yes":"no"});</script>';
+ const extra='@page{size:8.5in 11in;margin:0}html,body{margin:0!important;padding:0!important;background:white!important;width:8.5in}.ed-sheet{width:8.5in!important;height:11in!important;min-height:0!important;margin:0!important;padding:58px 54px 48px 66px!important;break-after:page;page-break-after:always;overflow:hidden}.ed-sheet:nth-child(even){padding-left:54px!important;padding-right:66px!important}.ed-sheet:last-child{break-after:auto;page-break-after:auto}.ed-sheet .ed-footer{flex-shrink:0}.ed-sheet.ed-compact .ed-game{margin:8px 0}.ed-sheet.ed-compact .ed-game svg{max-height:390px}.ed-sheet.ed-compact .ed-heading{min-height:70px}.ed-sheet.ed-compact .ed-story{padding:7px 10px}.ed-sheet.ed-compact .ed-guide{gap:10px;margin:12px 0}.ed-sheet.ed-compact .ed-map{gap:5px;margin:10px 0}.ed-sheet.ed-compact .ed-solutions{gap:8px;margin:8px 0}.ed-sheet.ed-compact .ed-sol svg{max-height:190px}.ed-sheet.ed-compact .ed-sol{min-height:110px}.ed-sheet.ed-compact .game-math,.ed-sheet.ed-compact .game-seq{gap:8px}.ed-sheet.ed-compact .game-key,.ed-sheet.ed-compact .game-code{margin:8px 0 12px}.ed-sheet.ed-compact .ed-front-art{max-width:400px;margin:12px auto}.ed-sheet.ed-compact .ed-diploma{margin:12px 0;padding:16px}';
+ const check='<script>window.addEventListener("load",async()=>{await document.fonts.ready;const pages=[...document.querySelectorAll(".ed-sheet")];const fits=p=>{const r=p.getBoundingClientRect();return p.scrollHeight<=p.clientHeight+2&&p.scrollWidth<=p.clientWidth+2&&[...p.children].every(e=>{const b=e.getBoundingClientRect();return b.bottom<=r.bottom-24&&b.right<=r.right-22&&b.left>=r.left+22&&e.scrollHeight<=e.clientHeight+3&&e.scrollWidth<=e.clientWidth+3})};const bad=[];pages.forEach((p,i)=>{if(!fits(p))p.classList.add("ed-compact");if(!fits(p))bad.push(i+1)});const ok=pages.length==='+s.pages+'&&!bad.length;document.body.dataset.printIssues=pages.length==='+s.pages+'?(bad.length?"Pagine fuori margine: "+bad.join(","):"OK"):"Numero pagine: "+pages.length;document.body.dataset.printReady=ok?"yes":"no"});</script>';
  return printHead(c.title,globalThis.MuseEditorial.css+extra)+'<main>'+sections.join('')+'</main>'+check+'</body></html>';
 }
 function printCover(c,art){
@@ -270,9 +271,21 @@ async function runPrint(env,task,c){
   const a=await db(env,"SELECT result_json FROM production_tasks WHERE project_id=? AND task_type='cover' AND status='done'",task.project_id).first();if(!a)throw Error('Copertina mancante');html=printCover(c,JSON.parse(a.result_json));
  }
  if(!await reservePrint(env)){await settle(env,task,'pending',null,'Limite giornaliero PDF raggiunto',true);return}
- const result=await env.BROWSER.quickAction('pdf',{html,viewport:{width:1800,height:1200},waitForSelector:{selector:'body[data-print-ready="yes"]',timeout:12000},actionTimeout:45000,pdfOptions:{preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,margin:{top:0,bottom:0,left:0,right:0},timeout:35000}});
+ const result=await env.BROWSER.quickAction('pdf',{html,viewport:{width:1800,height:1200},waitForSelector:{selector:'body[data-print-ready="yes"]',timeout:30000},actionTimeout:90000,pdfOptions:{preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,margin:{top:0,bottom:0,left:0,right:0},timeout:90000}});
  if(result.status===429){await settle(env,task,'pending',null,'Quota Browser Run temporaneamente esaurita',true);return}
- if(!result.ok)throw Error('Browser Run: HTTP '+result.status+' (verificare quota e impaginazione)');
+ if(!result.ok){
+  let detail='';
+  try{const raw=await result.text();try{const j=JSON.parse(raw);detail=String(j.errors?.[0]?.message||j.error?.message||j.message||'')}catch{detail=raw}}catch{}
+  detail=detail.replace(/\s+/g,' ').slice(0,105);
+  if(result.status===422&&await reservePrint(env)){
+   try{
+    const diagnostic=html.replace('</body>','<div id="muse-print-report" style="position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden"></div><script>const report=document.getElementById("muse-print-report");const checkReport=()=>{if(document.body.dataset.printReady){report.textContent=document.body.dataset.printIssues||("Controllo copertina: "+document.body.dataset.printReady);report.dataset.done="yes"}};new MutationObserver(checkReport).observe(document.body,{attributes:true});checkReport();</script></body>');
+    const d=await env.BROWSER.quickAction('scrape',{html:diagnostic,viewport:{width:1800,height:1200},waitForSelector:{selector:'#muse-print-report[data-done="yes"]',timeout:15000},elements:[{selector:'#muse-print-report'}],actionTimeout:30000});
+    if(d.ok){const j=await d.json(),arr=Array.isArray(j)?j:j.result;const report=arr?.[0]?.results?.[0]?.text;if(report)detail=String(report).slice(0,135)+'; '+detail.slice(0,45)}
+   }catch{}
+  }
+  throw Error('Browser Run '+mode+': HTTP '+result.status+(detail?' — '+detail:' (dettaglio non disponibile)'));
+ }
  const bytes=new Uint8Array(await result.arrayBuffer());
  if(bytes.length<100||bytes.length>6*1024*1024)throw Error('PDF fuori limite di archivio (6 MiB)');
  const meta=checkPdfText(new TextDecoder('latin1').decode(bytes),mode==='interior'?spec.pages:1,mode==='interior'?spec.trimW:spec.coverW,mode==='interior'?spec.trimH:spec.coverH);
